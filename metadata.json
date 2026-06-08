@@ -1,0 +1,6 @@
+{
+  "name": "SHEILD",
+  "description": "A refined, atmospheric, deeply cinematic safety and community network for women.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

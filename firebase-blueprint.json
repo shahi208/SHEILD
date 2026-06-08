@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Registered safety circle member with Gmail credentials and supplemental profiles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique user UID from Firebase Auth." },
+        "name": { "type": "string", "description": "The user's display name." },
+        "email": { "type": "string", "description": "User Gmail address." },
+        "photoURL": { "type": "string", "description": "User Google account photo URL." },
+        "role": { "type": "string", "enum": ["member"], "description": "The user's role." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when account was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp when account was updated." },
+        "homeAddress": { "type": "string", "description": "Home street address or location specified by the user." },
+        "locationName": { "type": "string", "description": "General city or neighborhood location (e.g. Paris, Marais)." },
+        "bio": { "type": "string", "description": "A detailed self-description or security notes about the user." }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt", "updatedAt"]
+    },
+    "CommunityAlert": {
+      "title": "Community Poise Alert",
+      "description": "Refined safety or escort request beacon posted by verified circle members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique alert UUID." },
+        "authorId": { "type": "string", "description": "The user UID of the poster." },
+        "authorName": { "type": "string", "description": "The name of the poster." },
+        "authorPhotoURL": { "type": "string", "description": "The photo URL of the poster." },
+        "location": { "type": "string", "description": "The Parisian neighborhood, street, or venue (e.g. Marais, Saint-Germain)." },
+        "type": { "type": "string", "enum": ["escort", "status_alert", "safe_haven"], "description": "The type of community alert signal." },
+        "note": { "type": "string", "description": "A brief message (e.g., 'Walking home from Notre-Dame, looking for companion')." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when alert was broadcast." }
+      },
+      "required": ["id", "authorId", "authorName", "location", "type", "note", "createdAt"]
+    },
+    "SafeWalk": {
+      "title": "Safe Walk Journey",
+      "description": "A shared route tracker containing origin, destination, live tracking coordinates, and sharing parameters.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique walk identifier." },
+        "userId": { "type": "string", "description": "The user UID of the traveler." },
+        "userName": { "type": "string", "description": "Name of the traveler." },
+        "userPhoto": { "type": "string", "description": "Photo URL of the traveler." },
+        "startAddress": { "type": "string", "description": "The starting location street name or address." },
+        "endAddress": { "type": "string", "description": "The final destination street name or address." },
+        "originLat": { "type": "number", "description": "Beginning latitude coordinate." },
+        "originLng": { "type": "number", "description": "Beginning longitude coordinate." },
+        "destLat": { "type": "number", "description": "Target destination latitude coordinate." },
+        "destLng": { "type": "number", "description": "Target destination longitude coordinate." },
+        "currentLat": { "type": "number", "description": "Live GPS latitude coordinate." },
+        "currentLng": { "type": "number", "description": "Live GPS longitude coordinate." },
+        "sharedWith": { "type": "string", "description": "Comma-separated string of contacts' emails to share path with." },
+        "status": { "type": "string", "enum": ["active", "completed", "cancelled"], "description": "The state of the journey." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when walk was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp when walk was last updated." }
+      },
+      "required": ["id", "userId", "userName", "userPhoto", "startAddress", "endAddress", "originLat", "originLng", "destLat", "destLng", "currentLat", "currentLng", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles indexed by UID value."
+    },
+    "alerts/{alertId}": {
+      "schema": "CommunityAlert",
+      "description": "Community alert beacons indexed by alert UUID."
+    },
+    "safewalks/{walkId}": {
+      "schema": "SafeWalk",
+      "description": "Journey tracking records for real-time secure route sharing."
+    }
+  }
+}

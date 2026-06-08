@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Reject everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable global helper gates
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint for User profiles
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() <= 128 &&
+             data.name is string && data.name.size() <= 128 &&
+             data.email is string && data.email.size() <= 128 &&
+             data.photoURL is string && data.photoURL.size() <= 500 &&
+             data.role == "member" &&
+             data.uid == request.auth.uid &&
+             (!("email" in request.auth.token) || request.auth.token.email == null || data.email == request.auth.token.email) &&
+             (!data.keys().contains('homeAddress') || (data.homeAddress is string && data.homeAddress.size() <= 200)) &&
+             (!data.keys().contains('locationName') || (data.locationName is string && data.locationName.size() <= 100)) &&
+             (!data.keys().contains('bio') || (data.bio is string && data.bio.size() <= 500));
+    }
+
+    // Match rules for Users collection
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      
+      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && isValidUser(incoming()) &&
+                       incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+                       incoming().keys().hasAll(['uid', 'name', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().size() == 7;
+
+      allow update: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && isValidUser(incoming()) &&
+                       incoming().updatedAt == request.time &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().role == existing().role &&
+                       incoming().uid == existing().uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL', 'updatedAt', 'homeAddress', 'locationName', 'bio']);
+                       
+      allow delete: if false; // Profiles are immortal
+    }
+
+    // Validation Blueprint for Community Alert signals
+    function isValidAlert(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() <= 128 &&
+             data.authorPhotoURL is string && data.authorPhotoURL.size() <= 500 &&
+             data.location is string && data.location.size() <= 128 &&
+             data.type in ["escort", "status_alert", "safe_haven"] &&
+             data.note is string && data.note.size() <= 500;
+    }
+
+    // Match rules for Community Alerts collection
+    match /alerts/{alertId} {
+      allow read: if isSignedIn(); // Logged-in Parisian members can view alerts safely
+      
+      allow create: if isEmailVerified() && isValidId(alertId) && isValidAlert(incoming()) &&
+                       incoming().createdAt == request.time &&
+                       incoming().keys().hasAll(['id', 'authorId', 'authorName', 'authorPhotoURL', 'location', 'type', 'note', 'createdAt']) &&
+                       incoming().keys().size() == 8;
+
+      allow update: if false; // Alerts are immutably broadcasted safety records
+      allow delete: if isSignedIn() && existing().authorId == request.auth.uid; // Authors can clear their safety signals
+    }
+
+    // Validation Blueprint for Safe Walk Journeys
+    function isValidSafeWalk(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() <= 128 &&
+             data.userPhoto is string && data.userPhoto.size() <= 500 &&
+             data.startAddress is string && data.startAddress.size() <= 200 &&
+             data.endAddress is string && data.endAddress.size() <= 200 &&
+             data.originLat is number &&
+             data.originLng is number &&
+             data.destLat is number &&
+             data.destLng is number &&
+             data.currentLat is number &&
+             data.currentLng is number &&
+             data.status in ["active", "completed", "cancelled"] &&
+             (!data.keys().contains('sharedWith') || (data.sharedWith is string && data.sharedWith.size() <= 300));
+    }
+
+    // Match rules for Safe Walks collection
+    match /safewalks/{walkId} {
+      allow get: if isSignedIn(); // Companions and observers can view a specific shared walk
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid; // Travel owners can view their active/past list
+      
+      allow create: if isEmailVerified() && isValidId(walkId) && isValidSafeWalk(incoming()) &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time &&
+                       incoming().keys().hasAll(['id', 'userId', 'userName', 'userPhoto', 'startAddress', 'endAddress', 'originLat', 'originLng', 'destLat', 'destLng', 'currentLat', 'currentLng', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().size() <= 16;
+
+      allow update: if isEmailVerified() && isValidId(walkId) && existing().userId == request.auth.uid && isValidSafeWalk(incoming()) &&
+                       incoming().updatedAt == request.time &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['currentLat', 'currentLng', 'status', 'updatedAt']);
+                       
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid; // Travel owners can remove safety records
+    }
+  }
+}
